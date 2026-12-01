@@ -201,34 +201,11 @@ defmodule Localize.PersonName do
 
   ### Examples
 
-      iex> Localize.PersonName.new(title: "Mr.", given_name: "José", surname: "Valim", credentials: "Ph.D.", locale: "pt")
-      {:ok,
-       %Localize.PersonName{
-         title: "Mr.",
-         given_name: "José",
-         other_given_names: nil,
-         informal_given_name: nil,
-         surname_prefix: nil,
-         surname: "Valim",
-         other_surnames: nil,
-         generation: nil,
-         credentials: "Ph.D.",
-         preferred_order: nil,
-         locale: %Localize.LanguageTag{
-           language: :pt,
-           language_subtags: [],
-           script: :Latn,
-           territory: :BR,
-           language_variants: [],
-           locale: %{},
-           transform: %{},
-           extensions: %{},
-           private_use: [],
-           requested_locale_id: "pt",
-           canonical_locale_id: "pt",
-           cldr_locale_id: :pt
-         }
-       }}
+      iex> {:ok, jose} = Localize.PersonName.new(title: "Mr.", given_name: "José", surname: "Valim", credentials: "Ph.D.", locale: "pt")
+      iex> {jose.title, jose.given_name, jose.surname, jose.credentials}
+      {"Mr.", "José", "Valim", "Ph.D."}
+      iex> jose.locale.matched_locale_id
+      :pt
 
       iex> Localize.PersonName.new(surname: "Valim")
       {:error, "Person Name requires at least a :given_name"}
@@ -559,11 +536,11 @@ defmodule Localize.PersonName do
         {attribute, nil}, acc when attribute in @all_attributes ->
           {:cont, Map.put(acc, attribute, nil)}
 
-        {:locale, %Localize.LanguageTag{} = locale}, acc ->
-          {:cont, Map.put(acc, :locale, locale)}
-
-        {:locale, _locale_reference}, acc ->
-          case validate_locale(attributes) do
+        # A tag is validated too: one made with `Localize.LanguageTag.new/1`
+        # has no `:matched_locale_id`, which the formatting data is found by.
+        # A tag that has one is returned unchanged.
+        {:locale, locale_reference}, acc ->
+          case Localize.validate_locale(locale_reference) do
             {:ok, locale} -> {:cont, Map.put(acc, :locale, locale)}
             other -> {:halt, other}
           end
@@ -592,11 +569,6 @@ defmodule Localize.PersonName do
       %__MODULE__{} = person_name ->
         validate_given_name_presence(person_name)
     end
-  end
-
-  defp validate_locale(options) do
-    locale = Keyword.get(options, :locale, Localize.get_locale())
-    Localize.validate_locale(locale)
   end
 
   defp validate_given_name_presence(%{} = person_name) do

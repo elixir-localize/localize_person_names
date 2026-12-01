@@ -9,7 +9,7 @@ defmodule Localize.PersonName.FormatParser do
 
   @doc false
   @spec formats_for(atom() | Localize.LanguageTag.t()) :: {:ok, map()} | {:error, term()}
-  def formats_for(%Localize.LanguageTag{cldr_locale_id: locale_id}) do
+  def formats_for(%Localize.LanguageTag{matched_locale_id: locale_id}) do
     formats_for(locale_id)
   end
 
@@ -43,7 +43,7 @@ defmodule Localize.PersonName.FormatParser do
 
   """
   @spec has_formatting_data?(atom() | Localize.LanguageTag.t()) :: boolean()
-  def has_formatting_data?(%Localize.LanguageTag{cldr_locale_id: locale_id}) do
+  def has_formatting_data?(%Localize.LanguageTag{matched_locale_id: locale_id}) do
     has_formatting_data?(locale_id)
   end
 
@@ -97,17 +97,11 @@ defmodule Localize.PersonName.FormatParser do
       |> Map.get(:person_name, %{})
       |> parse_person_name_formats()
 
-    given_order =
-      locale_data
-      |> Map.get(:given_first, [])
-      |> Enum.map(fn language -> {to_string(language), :given_first} end)
-
-    surname_order =
-      locale_data
-      |> Map.get(:surname_first, [])
-      |> Enum.map(fn language -> {to_string(language), :surname_first} end)
-
-    locale_order = Map.new(given_order ++ surname_order)
+    locale_order =
+      Map.new(
+        name_order_entries(locale_data, :given_first) ++
+          name_order_entries(locale_data, :surname_first)
+      )
 
     %{
       initial: initial,
@@ -119,6 +113,28 @@ defmodule Localize.PersonName.FormatParser do
       person_name: person_name,
       locale_order: locale_order
     }
+  end
+
+  # Each `nameOrderLocales` entry is keyed by its subtags as written,
+  # `{language, script, territory}` (`"und-JP"` is `{:und, nil, :JP}`), so
+  # the name locale's candidates are matched subtag against subtag rather
+  # than as text. `Localize.LanguageTag.parse/1` keeps the subtags it is
+  # given, where `new/1` and `validate_locale/1` maximize them.
+  defp name_order_entries(locale_data, order) do
+    locale_data
+    |> Map.get(order, [])
+    |> Enum.flat_map(&name_order_entry(&1, order))
+  end
+
+  defp name_order_entry(locale_id, order) when is_binary(locale_id) do
+    case Localize.LanguageTag.parse(locale_id) do
+      {:ok, tag} -> [{{tag.language, tag.script, tag.territory}, order}]
+      {:error, _reason} -> []
+    end
+  end
+
+  defp name_order_entry(_locale_id, _order) do
+    []
   end
 
   # Parse the nested person_name format structure:

@@ -2,6 +2,22 @@
 
 All notable changes to this project will be documented in this file. This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.0] - Unreleased
+
+### Changed
+
+* Requires Localize 1.12 and `unicode_string` 2.4.3, reading a locale's data by `matched_locale_id` and its identity by `resolved_locale_id`. A `:locale` tag given to `Localize.PersonName.new/1` is now validated, so a tag from `Localize.LanguageTag.new/1` formats.
+
+### Fixed
+
+* A name with no preferred order takes its locale's CLDR name order again, so `ja`, `ko`, `vi`, `zh` and `hu` names are surname-first. The walk matched locale strings built from `Localize.Locale.parent/1`, whose subtags Localize 1.12 maximizes.
+
+* A name in Han, kana or Hangul derives its language's locale (`zh-Hans`, `ja`, `ko`) by TR35's script match, where `Jpan`, `Kore`, `Hans` and `Hant` contain `Hani`. Localize 1.12 resolves `zh-Hani-CN` and `ja-Hani-JP` to the root.
+
+* A name whose locale is the root (`und`) takes the likely locale of its script, as a name with no locale does. It was derived as English in its own script, because a validated root reads `en-Latn-US`.
+
+* A name's script is mapped to its CLDR subtag by `Localize.Script.from_unicode_script/1`, so a script Localize cannot map is an error, not a raise. Names in SignWriting, Khitan Small Script and Tulu-Tigalari, which raised, now format.
+
 ## [1.2.0] - 2026-11-26
 
 ### Fixed

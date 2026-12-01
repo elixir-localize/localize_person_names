@@ -32,11 +32,7 @@ formatting data when its `nameOrderLocales` lists (`given_first` or
 Implemented. Spec section:
 [Derive the name order](https://www.unicode.org/reports/tr35/tr35-personNames.html#derive-the-name-order).
 
-`determine_name_order/3` walks the CLDR parent locale chain using
-`Localize.Locale.parent/1`. At each step in the chain, both the locale itself
-and an `und`-language variant are checked against the `nameOrderLocales`
-entries. For example, `de-Latn-DE` produces candidates: `de-Latn-DE`,
-`und-Latn-DE`, `de-Latn`, `und-Latn`, `de`, `und`.
+`determine_name_order/3` walks the maximized name locale's lookup chain by truncation, dropping the territory and then the script, and checks each locale and its `und`-language variant against the `nameOrderLocales` entries. For example, `de-Latn-DE` produces candidates: `de-Latn-DE`, `und-Latn-DE`, `de-Latn`, `und-Latn`, `de`, `und`. Candidates and entries are compared as `{language, script, territory}` subtags; the entries are parsed with `Localize.LanguageTag.parse/1`, which keeps the subtags as written. It walked `Localize.Locale.parent/1` until 2026-11-30, when Localize 1.12 began returning parents with maximized subtags and no candidate matched.
 
 Note: current CLDR data contains only bare language codes in
 `nameOrderLocales` (e.g., `"ja"`, `"ko"`, `"und"`), not territory-based

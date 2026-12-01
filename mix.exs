@@ -1,7 +1,7 @@
 defmodule LocalizePersonNames.MixProject do
   use Mix.Project
 
-  @version "1.2.0"
+  @version "1.3.0"
 
   def project do
     [
@@ -122,8 +122,8 @@ defmodule LocalizePersonNames.MixProject do
 
   defp deps do
     [
-      {:localize, "~> 1.4"},
-      {:unicode_string, "~> 2.0"},
+      {:localize, "~> 1.12"},
+      {:unicode_string, "~> 2.4.3"},
       {:ecto, "~> 3.12", optional: true},
       {:ex_doc, "~> 0.34", optional: true, runtime: false},
       {:credo, "~> 1.7", only: [:dev, :test], runtime: false},

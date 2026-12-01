@@ -44,6 +44,19 @@ defmodule Localize.PersonName.Formatter do
 
   @considered_the_same [:Jpan, :Hani, :Kana, :Hira]
 
+  # TR35 compares a name's script with a locale's script by the scripts each
+  # writing system is made of: Japanese (`Jpan`) is Han, Hiragana and
+  # Katakana, Korean (`Kore`) is Hangul and Han, and Simplified and
+  # Traditional Chinese (`Hans`, `Hant`) are Han. A script is never a locale's
+  # own script in CLDR when it is only a component (`Hani`), so a locale
+  # written with one resolves to the root.
+  @script_components %{
+    Jpan: [:Hani, :Hira, :Kana],
+    Kore: [:Hang, :Hani],
+    Hans: [:Hani],
+    Hant: [:Hani]
+  }
+
   # A word takes an initial when it starts with a letter, whatever follows.
   # This matches CLDR's reference formatter (Character.isLetter on the first
   # code point), which generated the conformance data. Requiring the rest of the
@@ -567,7 +580,7 @@ defmodule Localize.PersonName.Formatter do
     [element | list]
   end
 
-  defp monogram(word, %{cldr_locale_id: locale}) do
+  defp monogram(word, %{resolved_locale_id: locale}) do
     monogram(word, locale)
   end
 
@@ -593,7 +606,7 @@ defmodule Localize.PersonName.Formatter do
     end
   end
 
-  defp locale_to_atom(%Localize.LanguageTag{cldr_locale_id: locale_id})
+  defp locale_to_atom(%Localize.LanguageTag{resolved_locale_id: locale_id})
        when not is_nil(locale_id) do
     locale_id
   end
@@ -610,7 +623,7 @@ defmodule Localize.PersonName.Formatter do
     :en
   end
 
-  defp mode_from_locale(%{cldr_locale_id: locale}) do
+  defp mode_from_locale(%{resolved_locale_id: locale}) do
     mode_from_locale(locale)
   end
 
@@ -646,32 +659,42 @@ defmodule Localize.PersonName.Formatter do
     [first | join_initials(rest, formats)]
   end
 
-  # Derive the name locale
+  # Derive the name locale. A name written in a script its locale's script
+  # is made of keeps its locale: a `ja` name in kanji is Japanese. A name
+  # whose locale is the root (`und`) has no known locale, so, like a name
+  # with none, it takes the likely locale of its script. A validated root
+  # reads `{:en, :Latn, :US}`, which is why the root is asked about rather
+  # than read from the subtags.
   @doc false
   def derive_name_locale(
         %{locale: %Localize.LanguageTag{} = name_locale} = name,
         _formatting_locale
       ) do
-    name_script = dominant_script(name)
-
-    if name_locale.script == name_script do
-      {:ok, name_locale}
-    else
-      locale_name =
-        Localize.Locale.locale_id_from(
-          name_locale.language,
-          name_script,
-          name_locale.territory,
-          []
-        )
-
-      Localize.validate_locale(locale_name)
+    with {:ok, name_script} <- dominant_script(name) do
+      locale_for_script(name_locale, name_script)
     end
   end
 
   def derive_name_locale(%{locale: nil} = name, _formatting_locale) do
-    name_script = dominant_script(name)
+    with {:ok, name_script} <- dominant_script(name) do
+      script_locale(name_script)
+    end
+  end
 
+  defp locale_for_script(name_locale, name_script) do
+    cond do
+      Localize.LanguageTag.root_locale?(name_locale) ->
+        script_locale(name_script)
+
+      script_match?(name_script, name_locale.script) ->
+        {:ok, name_locale}
+
+      true ->
+        locale_in_script(name_locale.language, name_locale.territory, name_script)
+    end
+  end
+
+  defp script_locale(name_script) do
     case find_likely_locale(name_script) do
       {:ok, name_locale} -> {:ok, name_locale}
       {:error, _reason} -> {:error, "No locale resolved for script #{inspect(name_script)}"}
@@ -709,52 +732,65 @@ defmodule Localize.PersonName.Formatter do
 
   # Per the spec: "Iterate through the characters of the surname,
   # then through the given name." Return the script of the first
-  # character whose script is not Common, Inherited, or Unknown.
+  # character whose script is not Common, Inherited, or Unknown, as its
+  # CLDR script subtag (`:han` is `:Hani`). A name with no such character
+  # is in the Unknown script, `Zzzz`.
   defp dominant_script(name) do
     text =
       [name.surname, name.given_name]
       |> Enum.filter(&is_binary/1)
       |> Enum.join()
 
-    text
-    |> Unicode.script()
-    |> Enum.reject(&(&1 in [:common, :inherited, :unknown]))
-    |> resolve_cldr_script_name()
-  end
+    scripts =
+      text
+      |> Unicode.script()
+      |> Enum.reject(&(&1 in [:common, :inherited, :unknown]))
 
-  defp resolve_cldr_script_name([]) do
-    Localize.Validity.Script.unicode_to_subtag!(:unknown)
-  end
-
-  defp resolve_cldr_script_name([name | _rest]) do
-    Localize.Validity.Script.unicode_to_subtag!(name)
+    scripts
+    |> List.first(:unknown)
+    |> Localize.Script.from_unicode_script()
   end
 
   # The most likely locale for a script, or for a script in a territory:
-  # TR35's Add Likely Subtags applied to `und-<script>` or
-  # `und-<script>-<territory>`, through Localize's public API, and validated
-  # so the result is a locale Localize has data for. The algorithm has its
-  # own fallbacks, down to `und` itself, so a script with no data of its own
-  # still resolves.
+  # TR35's Add Likely Subtags applied to `und` with that script and
+  # territory, which `Localize.validate_locale/1` does on the subtags it is
+  # given. The language it finds is then written in the script it matches,
+  # since `und-Hani` maximizes to `zh-Hani-CN`, whose script is not a CLDR
+  # locale's.
   defp find_likely_locale(script) do
-    likely_locale(["und", script])
-  end
-
-  defp find_likely_locale(script, nil) do
-    find_likely_locale(script)
+    find_likely_locale(script, nil)
   end
 
   defp find_likely_locale(script, territory) do
-    likely_locale(["und", script, territory])
+    with {:ok, likely} <- Localize.validate_locale({:und, script, territory, []}) do
+      locale_in_script(likely.language, likely.territory, script)
+    end
   end
 
-  defp likely_locale(subtags) do
-    locale_id = Enum.map_join(subtags, "-", &to_string/1)
-
-    with {:ok, tag} <- Localize.LanguageTag.parse(locale_id),
-         {:ok, maximized} <- Localize.LanguageTag.add_likely_subtags(tag) do
-      Localize.validate_locale(maximized.canonical_locale_id)
+  # The locale of a language and territory for a name written in `script`.
+  # Where the language's likely script is made of `script` (`Hani` in `Hans`
+  # for `zh`, in `Jpan` for `ja`, in `Kore` for `ko`), the name is written in
+  # that likely script and takes the language's own locale; otherwise it
+  # takes the language in the name's script.
+  defp locale_in_script(language, territory, script) do
+    with {:ok, likely} <- Localize.validate_locale({language, nil, territory, []}) do
+      if script_match?(script, likely.script) do
+        {:ok, likely}
+      else
+        Localize.validate_locale({language, script, territory, []})
+      end
     end
+  end
+
+  # TR35's script match: a script matches itself and every writing system
+  # it is a component of.
+  defp script_match?(script, script) do
+    true
+  end
+
+  defp script_match?(name_script, locale_script) do
+    components = Map.get(@script_components, locale_script, [])
+    name_script in components
   end
 
   @doc false
@@ -792,71 +828,27 @@ defmodule Localize.PersonName.Formatter do
     end
   end
 
-  # Walk the parent locale chain looking for a match in the
-  # nameOrderLocales data. At each step, try the locale itself
-  # and an "und" variant (language replaced by "und").
+  # TR35's name order: the maximized name locale's lookup chain, dropping
+  # the territory and then the script, each locale tried as it is and with
+  # its language replaced by `und`. `de-Latn-DE` gives `de-Latn-DE`,
+  # `und-Latn-DE`, `de-Latn`, `und-Latn`, `de` and `und`. Candidates and
+  # `nameOrderLocales` entries are both `{language, script, territory}`
+  # subtags, so they are compared as subtags rather than as text.
   defp walk_locale_order(locale, locale_order) do
-    candidates = locale_chain_candidates(locale)
-
-    Enum.find_value(candidates, fn candidate ->
-      locale_order[candidate]
-    end)
+    locale
+    |> name_order_candidates()
+    |> Enum.find_value(&Map.get(locale_order, &1))
   end
 
-  # Build the candidate list for nameOrderLocales matching.
-  # For each locale in the parent chain, produce both the
-  # locale itself and an und-variant. Candidates are strings
-  # matching the format of nameOrderLocales entries (language
-  # subtags, optionally with script and territory).
-  defp locale_chain_candidates(%Localize.LanguageTag{} = tag) do
-    chain = parent_chain(tag, [tag])
-
-    Enum.flat_map(chain, fn locale_tag ->
-      l1 = locale_candidate_string(locale_tag)
-
-      l2 =
-        if locale_tag.language != :und do
-          locale_candidate_string(%{locale_tag | language: :und})
-        else
-          nil
-        end
-
-      if l2 && l2 != l1 do
-        [l1, l2]
-      else
-        [l1]
-      end
-    end)
-  end
-
-  # Convert a LanguageTag to the string format used in
-  # nameOrderLocales entries (e.g., "de", "und-Latn", "und-JP").
-  defp locale_candidate_string(%{language: lang, script: nil, territory: nil}) do
-    to_string(lang)
-  end
-
-  defp locale_candidate_string(%{language: lang, script: script, territory: nil}) do
-    "#{lang}-#{script}"
-  end
-
-  defp locale_candidate_string(%{language: lang, script: nil, territory: territory}) do
-    "#{lang}-#{territory}"
-  end
-
-  defp locale_candidate_string(%{language: lang, script: script, territory: territory}) do
-    "#{lang}-#{script}-#{territory}"
-  end
-
-  # Walk up the parent locale chain, collecting all locales
-  # from the given tag up to (and including) "und".
-  defp parent_chain(tag, acc) do
-    case Localize.Locale.parent(tag) do
-      {:ok, parent} ->
-        parent_chain(parent, [parent | acc])
-
-      {:error, _} ->
-        Enum.reverse(acc)
-    end
+  defp name_order_candidates(%{language: language, script: script, territory: territory}) do
+    Enum.uniq([
+      {language, script, territory},
+      {:und, script, territory},
+      {language, script, nil},
+      {:und, script, nil},
+      {language, nil, nil},
+      {:und, nil, nil}
+    ])
   end
 
   @doc false

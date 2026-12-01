@@ -71,6 +71,21 @@ defmodule Localize.PersonName.ApiTest do
       assert reason =~ "Invalid attribute found"
       assert {:error, _reason} = PersonName.new(given_name: "Jo", preferred_order: :sideways)
     end
+
+    # A tag made with `Localize.LanguageTag.new/1` has no `:matched_locale_id`,
+    # which the formatting data is found by, so new/1 validates it.
+    test "validates a tag made with Localize.LanguageTag.new/1" do
+      {:ok, tag} = Localize.LanguageTag.new("pt")
+      attributes = [title: "Mr.", given_name: "José", surname: "Valim"]
+
+      {:ok, from_tag} = PersonName.new([{:locale, tag} | attributes])
+      {:ok, from_string} = PersonName.new([{:locale, "pt"} | attributes])
+
+      assert from_tag.locale.matched_locale_id == :pt
+
+      assert PersonName.to_string(from_tag, format: :long, formality: :formal) ==
+               PersonName.to_string(from_string, format: :long, formality: :formal)
+    end
   end
 
   describe "locale switching" do
