@@ -56,10 +56,13 @@ defmodule Localize.PersonName.MF2 do
   end
 
   defp build_options(function_options, options) do
+    locale = Keyword.get(options, :locale)
+
     locale_options =
-      case Keyword.get(options, :locale) do
-        nil -> []
-        locale -> [locale: locale]
+      if is_nil(locale) do
+        []
+      else
+        [locale: locale]
       end
 
     locale_options

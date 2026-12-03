@@ -15,13 +15,14 @@ defmodule Localize.PersonName.BadInputTest do
     {"an integer", 42},
     {"a plain map", %{given_name: "José"}},
     {"a keyword list", [given_name: "José"]},
-    {"a struct with no conversion", %UnconvertibleStruct{value: 1}},
-    {"a struct whose conversion returns garbage", %GarbageConversionStruct{value: 1}},
-    {"a PersonName with no given name", %PersonName{given_name: nil}},
-    {"a PersonName with an integer given name", %PersonName{given_name: 42}},
+    {"a struct with no conversion", struct!(UnconvertibleStruct, value: 1)},
+    {"a struct whose conversion returns garbage", struct!(GarbageConversionStruct, value: 1)},
+    {"a PersonName with no given name", struct!(PersonName, given_name: nil)},
+    {"a PersonName with an integer given name", struct!(PersonName, given_name: 42)},
     {"a PersonName with a malformed locale string",
-     %PersonName{given_name: "José", locale: "zz-!!"}},
-    {"a PersonName with the empty atom as locale", %PersonName{given_name: "José", locale: :""}}
+     struct!(PersonName, given_name: "José", locale: "zz-!!")},
+    {"a PersonName with the empty atom as locale",
+     struct!(PersonName, given_name: "José", locale: :"")}
   ]
 
   setup_all do
@@ -45,7 +46,7 @@ defmodule Localize.PersonName.BadInputTest do
       assert_raise Localize.PersonNameError, fn -> PersonName.to_string!(nil) end
 
       assert_raise Localize.PersonNameError, fn ->
-        PersonName.to_iodata!(%UnconvertibleStruct{})
+        PersonName.to_iodata!(struct(UnconvertibleStruct))
       end
     end
   end
@@ -88,7 +89,7 @@ defmodule Localize.PersonName.BadInputTest do
       assert {:error, _reason} =
                Localize.Message.format(
                  "{{Hi {$name :personName}}}",
-                 %{"name" => %UnconvertibleStruct{}},
+                 %{"name" => struct(UnconvertibleStruct)},
                  locale: "en",
                  functions: %{"personName" => PersonName.MF2}
                )
@@ -97,12 +98,12 @@ defmodule Localize.PersonName.BadInputTest do
 
   describe "String.Chars and Localize.Chars" do
     test "String.Chars renders an unformattable name as an empty string" do
-      assert to_string(%PersonName{given_name: nil}) == ""
+      assert to_string(struct!(PersonName, given_name: nil)) == ""
     end
 
     test "Localize.Chars returns an exception struct as its error" do
       assert {:error, %Localize.PersonNameError{}} =
-               Localize.Chars.to_string(%PersonName{given_name: nil})
+               Localize.Chars.to_string(struct!(PersonName, given_name: nil))
     end
   end
 end

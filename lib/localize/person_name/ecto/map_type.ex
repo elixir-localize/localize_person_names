@@ -144,16 +144,21 @@ if Code.ensure_loaded?(Ecto.Type) do
     # Accepts atom-keyed and string-keyed maps, ignoring anything that is
     # not a part of a name.
     defp build(fields) do
-      fields
-      |> Enum.reduce_while({:ok, %{}}, fn {key, value}, {:ok, acc} ->
-        case field_name(key) do
-          nil -> {:cont, {:ok, acc}}
-          field -> load_field(field, value, acc)
-        end
-      end)
-      |> case do
+      loaded = Enum.reduce_while(fields, {:ok, %{}}, &load_entry/2)
+
+      case loaded do
         {:ok, attributes} -> {:ok, struct(PersonName, attributes)}
         {:error, message} -> {:error, message: message}
+      end
+    end
+
+    defp load_entry({key, value}, {:ok, acc}) do
+      field = field_name(key)
+
+      if is_nil(field) do
+        {:cont, {:ok, acc}}
+      else
+        load_field(field, value, acc)
       end
     end
 

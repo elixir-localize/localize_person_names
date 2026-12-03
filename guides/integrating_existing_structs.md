@@ -19,11 +19,11 @@ end
 
 defimpl Localize.PersonName.Convertible, for: MyApp.Customer do
   def to_person_name(%MyApp.Customer{} = customer) do
-    %Localize.PersonName{
+    struct!(Localize.PersonName,
       given_name: customer.first_name,
       surname: customer.last_name,
       locale: customer.locale
-    }
+    )
   end
 end
 ```
@@ -31,12 +31,10 @@ end
 With the implementation compiled, the struct can be passed directly to the formatter:
 
 ```elixir
-{:ok, tag} = Localize.validate_locale("en-AU")
-customer = %MyApp.Customer{first_name: "Josephine", last_name: "Nguyen", locale: tag}
-
-Localize.PersonName.to_string(customer,
-  format: :long, usage: :referring, formality: :formal)
-#=> {:ok, "Josephine Nguyen"}
+iex> {:ok, tag} = Localize.validate_locale("en-AU")
+iex> customer = struct!(MyApp.Customer, first_name: "Josephine", last_name: "Nguyen", locale: tag)
+iex> Localize.PersonName.to_string(customer, format: :long, usage: :referring, formality: :formal)
+{:ok, "Josephine Nguyen"}
 ```
 
 ### Why the protocol is usually the right choice
@@ -56,18 +54,26 @@ The conversion function is ordinary Elixir code, so field derivation is straight
 ```elixir
 defimpl Localize.PersonName.Convertible, for: MyApp.Customer do
   def to_person_name(%MyApp.Customer{} = customer) do
-    %Localize.PersonName{
+    struct!(Localize.PersonName,
       given_name: customer.first_name,
       informal_given_name: customer.nickname || customer.first_name,
       surname: customer.last_name,
       credentials: format_credentials(customer),
       locale: customer.locale
-    }
+    )
   end
 
-  defp format_credentials(%MyApp.Customer{degrees: nil}), do: nil
-  defp format_credentials(%MyApp.Customer{degrees: []}), do: nil
-  defp format_credentials(%MyApp.Customer{degrees: list}), do: Enum.join(list, ", ")
+  defp format_credentials(%MyApp.Customer{degrees: nil}) do
+    nil
+  end
+
+  defp format_credentials(%MyApp.Customer{degrees: []}) do
+    nil
+  end
+
+  defp format_credentials(%MyApp.Customer{degrees: degrees}) do
+    Enum.join(degrees, ", ")
+  end
 end
 ```
 
@@ -76,13 +82,15 @@ end
 If the MF2 `:personName` function from the [message formatting guide](message_formatting.md) has been registered, any value with a protocol implementation is accepted as a template binding without further plumbing:
 
 ```elixir
-Localize.Message.format(
-  "{{Welcome {$customer :personName formality=informal usage=addressing}}}",
-  %{"customer" => customer},
-  locale: "en-AU"
-)
-#=> {:ok, "Welcome Josephine"}
+iex> Localize.Message.format(
+...>   "{{Welcome {$customer :personName formality=informal usage=addressing}}}",
+...>   %{"customer" => customer},
+...>   locale: "en-AU"
+...> )
+{:ok, "Welcome \u2068Josephine\u2069"}
 ```
+
+The name is wrapped in Unicode bidi isolates (U+2068 and U+2069): Localize follows the MF2 default bidi strategy, which isolates a placeholder whose direction is not known in advance, so a right-to-left name cannot reorder the text around it. The isolates are invisible when the message is displayed.
 
 ## The `Localize.PersonName` behaviour
 
@@ -104,63 +112,81 @@ defmodule MyApp.Employee do
   ]
 
   @impl true
-  def title(%__MODULE__{honorific: honorific}), do: honorific
+  def title(%__MODULE__{honorific: honorific}) do
+    honorific
+  end
 
   @impl true
-  def given_name(%__MODULE__{first_name: first_name}), do: first_name
+  def given_name(%__MODULE__{first_name: first_name}) do
+    first_name
+  end
 
   @impl true
-  def informal_given_name(%__MODULE__{preferred_name: preferred}), do: preferred
+  def informal_given_name(%__MODULE__{preferred_name: preferred}) do
+    preferred
+  end
 
   @impl true
-  def other_given_names(%__MODULE__{middle_names: middle}), do: middle
+  def other_given_names(%__MODULE__{middle_names: middle}) do
+    middle
+  end
 
   @impl true
-  def surname_prefix(%__MODULE__{}), do: nil
+  def surname_prefix(%__MODULE__{}) do
+    nil
+  end
 
   @impl true
-  def surname(%__MODULE__{family_name: family}), do: family
+  def surname(%__MODULE__{family_name: family}) do
+    family
+  end
 
   @impl true
-  def other_surnames(%__MODULE__{}), do: nil
+  def other_surnames(%__MODULE__{}) do
+    nil
+  end
 
   @impl true
-  def generation(%__MODULE__{}), do: nil
+  def generation(%__MODULE__{}) do
+    nil
+  end
 
   @impl true
-  def credentials(%__MODULE__{post_nominals: post}), do: post
+  def credentials(%__MODULE__{post_nominals: post}) do
+    post
+  end
 
   @impl true
-  def locale(%__MODULE__{locale_tag: tag}), do: tag
+  def locale(%__MODULE__{locale_tag: tag}) do
+    tag
+  end
 
   @impl true
-  def preferred_order(%__MODULE__{}), do: nil
+  def preferred_order(%__MODULE__{}) do
+    nil
+  end
 end
 ```
 
 ### Using the struct directly
 
-Structs implementing the behaviour are accepted by the formatter just like struct implementing the protocol — no manual conversion required:
+Structs implementing the behaviour are accepted by the formatter just like structs implementing the protocol — no manual conversion required:
 
 ```elixir
-{:ok, tag} = Localize.validate_locale("en-AU")
-
-employee = %MyApp.Employee{
-  id: 12345,
-  honorific: "Dr.",
-  first_name: "Josephine",
-  preferred_name: "Jo",
-  family_name: "Nguyen",
-  locale_tag: tag
-}
-
-Localize.PersonName.to_string(employee,
-  format: :long, usage: :referring, formality: :formal)
-#=> {:ok, "Dr. Josephine Nguyen"}
-
-Localize.PersonName.to_string(employee,
-  format: :short, usage: :addressing, formality: :informal)
-#=> {:ok, "Jo"}
+iex> {:ok, tag} = Localize.validate_locale("en-AU")
+iex> employee =
+...>   struct!(MyApp.Employee,
+...>     id: 12345,
+...>     honorific: "Dr.",
+...>     first_name: "Josephine",
+...>     preferred_name: "Jo",
+...>     family_name: "Nguyen",
+...>     locale_tag: tag
+...>   )
+iex> Localize.PersonName.to_string(employee, format: :long, usage: :referring, formality: :formal)
+{:ok, "Dr. Josephine Nguyen"}
+iex> Localize.PersonName.to_string(employee, format: :short, usage: :addressing, formality: :informal)
+{:ok, "Jo"}
 ```
 
 ### How the dispatch works
@@ -168,10 +194,12 @@ Localize.PersonName.to_string(employee,
 When the formatter receives a struct, it resolves the conversion in this order:
 
 1. **Already a `Localize.PersonName`** — used directly.
-2. **The struct has a `Localize.PersonName.Convertible` implementation** — the protocol is called to produce a `Localize.PersonName`.
-3. **Otherwise** — the struct's module is assumed to implement the `Localize.PersonName` behaviour, and `cast_to_person_name/1` invokes each callback in turn.
 
-A struct with neither a protocol implementation nor the behaviour will raise `UndefinedFunctionError` on the first callback access — pick one of the two integration paths for any struct you intend to format.
+2. **The struct has a `Localize.PersonName.Convertible` implementation** — the protocol is called to produce a `Localize.PersonName`.
+
+3. **The struct's module exports every `Localize.PersonName` callback** — `Localize.PersonName.from_struct/1` invokes each callback in turn to build the name.
+
+Whichever path is taken, the resulting name is validated as `Localize.PersonName.new/1` validates its attributes. A struct with neither a protocol implementation nor the behaviour returns `{:error, reason}` — pick one of the two integration paths for any struct you intend to format.
 
 ## Choosing between the two
 

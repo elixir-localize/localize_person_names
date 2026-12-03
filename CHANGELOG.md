@@ -2,11 +2,21 @@
 
 All notable changes to this project will be documented in this file. This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.3.0] - Unreleased
+## [v1.3.0] — Unreleased
+
+### Added
+
+* `config :localize_person_names, cache_formats: false` turns off the `:persistent_term` cache of parsed person name patterns, which is on by default.
+
+* `Localize.PersonName.from_struct/1` builds a validated name from a struct implementing the `Localize.PersonName` behaviour, returning `{:ok, name}` or `{:error, exception}` rather than raising.
 
 ### Changed
 
 * Requires Localize 1.12 and `unicode_string` 2.4.3, reading a locale's data by `matched_locale_id` and its identity by `resolved_locale_id`. A `:locale` tag given to `Localize.PersonName.new/1` is now validated, so a tag from `Localize.LanguageTag.new/1` formats.
+
+### Deprecated
+
+* `Localize.PersonName.cast_to_person_name/1`, which raises for a struct without the behaviour callbacks; use `from_struct/1`. It will be removed in 2.0.
 
 ### Fixed
 
@@ -18,13 +28,17 @@ All notable changes to this project will be documented in this file. This projec
 
 * A name's script is mapped to its CLDR subtag by `Localize.Script.from_unicode_script/1`, so a script Localize cannot map is an error, not a raise. Names in SignWriting, Khitan Small Script and Tulu-Tigalari, which raised, now format.
 
-## [1.2.0] - 2026-11-26
+* Turkic and Greek casing, and Greek monograms, follow the formatting locale's language, so `tr-CY` upcases `i` to `İ` and `el-CY` drops the accent from a monogram. They were applied only when the locale id was the bare language, such as `tr` or `el`.
+
+* A struct whose module exports only some of the behaviour callbacks returns `{:error, reason}` from the formatter. It raised `UndefinedFunctionError` when `given_name/1` was among them.
+
+## [v1.2.0] — 2026-11-26
 
 ### Fixed
 
 * A name without a locale takes the likely locale of its script through Localize's public likely-subtags API. It read Localize's internal table, whose keys changed in localize 1.6.1, so every such name failed with "No locale resolved for script".
 
-## [1.1.0] - 2026-10-28
+## [v1.1.0] — 2026-10-28
 
 ### Added
 
@@ -52,7 +66,7 @@ All notable changes to this project will be documented in this file. This projec
 
 * Dead documentation links: the README and the cultural naming conventions guide pointed at a `v0.1.0` tag that was never published and at `specification_deviances.md`, which became `guides/conformance.md`. Closes [#1](https://github.com/elixir-localize/localize_person_names/issues/1).
 
-## [1.0.0] - 2026-07-31
+## [v1.0.0] — 2026-07-31
 
 ### Added
 
@@ -70,11 +84,10 @@ All notable changes to this project will be documented in this file. This projec
 
 * Formatting no longer calls `Localize.Locale.to_locale_id/1`, which Localize 1.0 removed.
 
-## [0.1.0] - 2026-04-15
+## [v0.1.0] — 2026-04-15
 
 ### Highlights
 
 Initial release of `localize_person_names`, providing localized name formatting following the CLDR Person Names specification.
 
-
-See the [README](README.md) for full documentation and usage examples.
+See the [README](https://hexdocs.pm/localize_person_names/readme.html) for full documentation and usage examples.

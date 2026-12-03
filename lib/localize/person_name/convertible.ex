@@ -10,13 +10,17 @@ defprotocol Localize.PersonName.Convertible do
 
       defimpl Localize.PersonName.Convertible, for: MyApp.Customer do
         def to_person_name(customer) do
-          %Localize.PersonName{
+          struct!(Localize.PersonName,
             given_name: customer.first_name,
             surname: customer.last_name,
             locale: customer.locale
-          }
+          )
         end
       end
+
+  The struct returned is validated as `Localize.PersonName.new/1`
+  validates its attributes, so a missing given name or an invalid locale
+  is reported as `{:error, reason}` by the formatter.
 
   With the implementation in place, formatter functions such as
   `Localize.PersonName.to_string/2` and

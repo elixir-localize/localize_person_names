@@ -8,12 +8,12 @@ defmodule Localize.PersonName.ConversionTest do
     {:ok, locale: tag}
   end
 
-  @format_opts [format: :long, usage: :referring, formality: :formal]
+  @format_options [format: :long, usage: :referring, formality: :formal]
 
   describe "Convertible protocol" do
     test "formats a struct via the protocol implementation", %{locale: locale} do
-      struct = %ProtocolStruct{first: "Alice", last: "Smith", locale: locale}
-      assert {:ok, "Alice Smith"} = Localize.PersonName.to_string(struct, @format_opts)
+      struct = struct!(ProtocolStruct, first: "Alice", last: "Smith", locale: locale)
+      assert {:ok, "Alice Smith"} = Localize.PersonName.to_string(struct, @format_options)
     end
 
     test "identity impl for Localize.PersonName", %{locale: locale} do
@@ -26,8 +26,8 @@ defmodule Localize.PersonName.ConversionTest do
 
   describe "Behaviour fallback" do
     test "formats a struct via the behaviour callbacks", %{locale: locale} do
-      struct = %BehaviourStruct{given: "Bob", family: "Jones", lang: locale}
-      assert {:ok, "Bob Jones"} = Localize.PersonName.to_string(struct, @format_opts)
+      struct = struct!(BehaviourStruct, given: "Bob", family: "Jones", lang: locale)
+      assert {:ok, "Bob Jones"} = Localize.PersonName.to_string(struct, @format_options)
     end
   end
 end

@@ -7,13 +7,13 @@ defmodule Localize.PersonName.Ecto.Map.TypeTest do
   doctest Localize.PersonName.Ecto.Map.Type
 
   defp name do
-    %PersonName{
+    struct!(PersonName,
       title: "Dr.",
       given_name: "Herbert",
       other_given_names: "Fritz",
       surname_prefix: "von",
       surname: "Müller"
-    }
+    )
   end
 
   describe "type/0" do
@@ -55,7 +55,7 @@ defmodule Localize.PersonName.Ecto.Map.TypeTest do
   describe "the locale part" do
     test "dumps as its canonical language tag" do
       {:ok, locale} = Localize.validate_locale("de-DE")
-      {:ok, dumped} = Type.dump(%PersonName{surname: "Müller", locale: locale})
+      {:ok, dumped} = Type.dump(struct!(PersonName, surname: "Müller", locale: locale))
 
       assert dumped["locale"] == "de-DE"
     end
@@ -81,7 +81,9 @@ defmodule Localize.PersonName.Ecto.Map.TypeTest do
 
   describe "the preferred_order part" do
     test "dumps as a string and loads back to the atom" do
-      {:ok, dumped} = Type.dump(%PersonName{surname: "Müller", preferred_order: :surname_first})
+      {:ok, dumped} =
+        Type.dump(struct!(PersonName, surname: "Müller", preferred_order: :surname_first))
+
       assert dumped["preferred_order"] == "surname_first"
 
       assert {:ok, loaded} = Type.load(dumped)
@@ -134,8 +136,8 @@ defmodule Localize.PersonName.Ecto.Map.TypeTest do
     test "parts absent from the stored object load as nil" do
       {:ok, loaded} = Type.load(%{"surname" => "Müller"})
 
-      assert loaded.given_name == nil
-      assert loaded.credentials == nil
+      assert is_nil(loaded.given_name)
+      assert is_nil(loaded.credentials)
     end
 
     # A part removed from the struct in a later version must not break
@@ -161,7 +163,7 @@ defmodule Localize.PersonName.Ecto.Map.TypeTest do
 
     test "a name with a locale and order round trips" do
       {:ok, locale} = Localize.validate_locale("de-DE")
-      original = %PersonName{name() | locale: locale, preferred_order: :surname_first}
+      original = struct!(name(), locale: locale, preferred_order: :surname_first)
 
       {:ok, dumped} = Type.dump(original)
       {:ok, loaded} = Type.load(dumped)
@@ -185,7 +187,7 @@ defmodule Localize.PersonName.Ecto.Map.TypeTest do
 
     test "identical names are equal" do
       assert Type.equal?(name(), name())
-      refute Type.equal?(name(), %PersonName{name() | surname: "Schmidt"})
+      refute Type.equal?(name(), struct!(name(), surname: "Schmidt"))
     end
   end
 

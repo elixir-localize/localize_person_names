@@ -34,22 +34,16 @@ end
 
 ## Quick start
 
+Create a person name, then format it with the defaults (a length, formality and addressing usage that come from the formatting locale), with explicit options, or in another locale. Japanese joins foreign name parts with `・` and places the title after the name; names are never transliterated.
+
 ```elixir
-# Create a person name
-{:ok, name} = Localize.PersonName.new(title: "Mr.", given_name: "José", surname: "Valim", credentials: "Ph.D.", locale: "pt")
-
-# Format with defaults (locale-driven length, formality, addressing usage)
-Localize.PersonName.to_string(name)
-#=> {:ok, "José"}
-
-# Format with explicit options
-Localize.PersonName.to_string(name, format: :long, formality: :formal, usage: :referring)
-#=> {:ok, "Mr. José Valim Ph.D."}
-
-# Format in a different locale. Japanese joins foreign name parts with "・"
-# and places the title after the name; names are never transliterated.
-Localize.PersonName.to_string(name, locale: :ja)
-#=> {:ok, "José・ValimMr."}
+iex> {:ok, name} = Localize.PersonName.new(title: "Mr.", given_name: "José", surname: "Valim", credentials: "Ph.D.", locale: "pt")
+iex> Localize.PersonName.to_string(name)
+{:ok, "José"}
+iex> Localize.PersonName.to_string(name, format: :long, formality: :formal, usage: :referring)
+{:ok, "Mr. José Valim Ph.D."}
+iex> Localize.PersonName.to_string(name, locale: :ja)
+{:ok, "José・ValimMr."}
 ```
 
 ### Options
@@ -96,15 +90,15 @@ A `:personName` MF2 function is provided as `Localize.PersonName.MF2` for use wi
 
 ### Locale coverage
 
-The test data mirrors CLDR's `common/testData/personNameTest` directory exactly: 111 locale files as of CLDR 49. 110 pass all tests. The one excluded locale is documented in the [CLDR Specification Conformance](https://hexdocs.pm/localize_person_names/conformance.html) guide and summarised below:
+The test data mirrors CLDR's `common/testData/personNameTest` directory exactly: 111 locale files as of CLDR 49. 110 pass all tests. The one excluded locale is documented in the [CLDR specification conformance](https://hexdocs.pm/localize_person_names/conformance.html) guide and summarised below:
 
 | Locale | Failures | Cause |
 |--------|----------|-------|
-| my | 1 | Word-break segmentation splits a transliterated Myanmar given name into six words where ICU finds two. |
+| my | 1 | Word-break segmentation keeps the transliterated syllables `ဘရူ` of a Myanmar surname as one word where CLDR expects two, so one initial is missing. |
 
 ### Specification deviances
 
-See [CLDR Specification Conformance](https://hexdocs.pm/localize_person_names/conformance.html) for detailed analysis of these issues:
+See [CLDR specification conformance](https://hexdocs.pm/localize_person_names/conformance.html) for detailed analysis of these issues:
 
 1. **Empty field removal with grouping punctuation** (cs, sk) — Fixed in this implementation by detecting parentheses/brackets during literal coalescing.
 
@@ -126,7 +120,7 @@ See [TODO.md](https://github.com/elixir-localize/localize_person_names/blob/v1.3
 
 * [Cultural naming conventions](https://hexdocs.pm/localize_person_names/cultural_naming_conventions.html) — a field guide to how naming differs across cultures, the risks of getting it wrong, and how this library addresses them.
 
-* [CLDR Specification Conformance](https://hexdocs.pm/localize_person_names/conformance.html) — where CLDR's test data and the specification text disagree, and how this implementation resolves each case.
+* [CLDR specification conformance](https://hexdocs.pm/localize_person_names/conformance.html) — where CLDR's test data and the specification text disagree, and how this implementation resolves each case.
 
 Full API documentation is on [HexDocs](https://hexdocs.pm/localize_person_names).
 

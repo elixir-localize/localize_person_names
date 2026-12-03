@@ -3,7 +3,8 @@ defmodule Localize.PersonName.FormatParser do
 
   # Loads person name format data from locale ETF files,
   # parses format strings into internal representations,
-  # and caches the result in :persistent_term.
+  # and caches the result in :persistent_term unless the host turns the
+  # cache off.
 
   alias Localize.Substitution
 
@@ -14,21 +15,39 @@ defmodule Localize.PersonName.FormatParser do
   end
 
   def formats_for(locale_id) when is_atom(locale_id) do
-    cache_key = {__MODULE__, locale_id}
+    if cache_formats?() do
+      cached_formats(locale_id)
+    else
+      load_and_parse(locale_id)
+    end
+  end
+
+  @doc false
+  @spec cache_key(atom()) :: {module(), atom()}
+  def cache_key(locale_id) do
+    {__MODULE__, locale_id}
+  end
+
+  # A host turns the cache off with
+  # `config :localize_person_names, cache_formats: false`; only `false`
+  # turns it off.
+  defp cache_formats? do
+    Application.get_env(:localize_person_names, :cache_formats, true) != false
+  end
+
+  defp cached_formats(locale_id) do
+    cache_key = cache_key(locale_id)
 
     case :persistent_term.get(cache_key, :not_found) do
-      :not_found ->
-        case load_and_parse(locale_id) do
-          {:ok, formats} ->
-            :persistent_term.put(cache_key, formats)
-            {:ok, formats}
+      :not_found -> load_and_cache(cache_key, locale_id)
+      formats -> {:ok, formats}
+    end
+  end
 
-          error ->
-            error
-        end
-
-      formats ->
-        {:ok, formats}
+  defp load_and_cache(cache_key, locale_id) do
+    with {:ok, formats} <- load_and_parse(locale_id) do
+      :persistent_term.put(cache_key, formats)
+      {:ok, formats}
     end
   end
 

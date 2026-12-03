@@ -92,6 +92,9 @@ defmodule LocalizePersonNames.MixProject do
       "Message Formatting": [
         Localize.PersonName.MF2
       ],
+      Ecto: [
+        Localize.PersonName.Ecto.Map.Type
+      ],
       Exceptions: [
         Localize.PersonNameError
       ]

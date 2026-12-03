@@ -1,10 +1,10 @@
-# CLDR Specification Conformance
+# CLDR specification conformance
 
 The implementation fully meets the [TR35-8 PersonNames](https://www.unicode.org/reports/tr35/tr35-personNames.html) specification but there are some differences in test results for a few locales.
 
 This document describes cases where the CLDR person name test data produces results that are inconsistent with the specification text in [TR35-8 PersonNames](https://www.unicode.org/reports/tr35/tr35-personNames.html). These are filed as potential specification or test data bugs.
 
-## 1. Format Selection Tiebreaker Inconsistency (es_US, es_MX, es_419) — retired test data
+## 1. Format selection tiebreaker inconsistency (es_US, es_MX, es_419) — retired test data
 
 ### Status
 
@@ -82,7 +82,7 @@ The same pattern appeared across 28 test cases in `es_US`, `es_MX`, and `es_419`
 
 * `es_419.txt` line 134: `parameters; sorting; long; referring; informal` → expected `"Jacobsen Christopher"`.
 
-## 2. Empty Field Removal Drops Grouping Punctuation (cs, sk — now fixed)
+## 2. Empty field removal drops grouping punctuation (cs, sk — now fixed)
 
 ### Affected locales
 
@@ -117,7 +117,7 @@ Input PersonName: `title: "paní", given: "Alexandra", given2: "Zuzana", surname
 
 After field interpolation, the relevant segment is:
 
-```elixir
+```text
 ..., " ", nil, " (", {:field, "paní"}, ...
 ```
 
@@ -134,8 +134,11 @@ The opening parenthesis is preserved.
 Applying the spec literally to `" ", nil, " ("`:
 
 1. Single empty field (nil) → remove it.
+
 2. Adjacent literals `" "` (A) and `" ("` (B) → coalesce.
+
 3. B (`" ("`) does not match the end of A (`" "`).
+
 4. Result: A + B = `" " + " ("` = `"  ("` → whitespace dedup → `" ("`.
 
 The coalescing rules actually DO produce the correct result (`" ("`) in this specific case. However, most implementations handle `[literal, nil, literal]` by dropping one of the literals to handle the common separator case (like dropping `", "` when the field it accompanies is absent), which inadvertently drops the `" ("`.
@@ -154,7 +157,7 @@ The spec could be improved by explicitly addressing how grouping punctuation sho
 
 * `sk.txt` line 307: `parameters; sorting; long; referring; formal` → expected `"Machová, Alexandra Zuzana (paní, Ph.D.)"`.
 
-## 3. Initial Derivation Requires UAX #29 Grapheme Clusters, Not Default Unicode Grapheme Clusters
+## 3. Initial derivation requires UAX #29 grapheme clusters, not default Unicode grapheme clusters
 
 ### Affected locales
 
@@ -251,7 +254,7 @@ The phrase "first grapheme cluster" in the initial derivation section should be 
 
 The CLDR 49 `km.txt` no longer contains `ហ្សាសាស្តូ`; the Khmer row in the table above still shows how the two algorithms differ for a coeng.
 
-## 4. Test Data / Locale Data Mismatch for yo_BJ (Yoruba-Benin) — retired test data
+## 4. Test data and locale data mismatch for yo_BJ (Yoruba-Benin) — retired test data
 
 ### Status
 
@@ -309,7 +312,7 @@ This affected 27 test cases in `yo_BJ.txt`, all involving `short/referring` or `
 
 * Compare `yo.txt` line 143: `parameters; givenFirst; short; referring; formal` → expected `"Olabisi Adeboye"` (full name, matches format data).
 
-## 5. Malayalam Sample Names Contain a Digit Homoglyph
+## 5. Malayalam sample names contain a digit homoglyph
 
 ### Affected locales
 
@@ -326,3 +329,17 @@ None since the initial filter was aligned with CLDR's reference formatter. A wor
 ### Suggested upstream fix
 
 Replace U+0D6A with U+0D7C in the `ml` sample names in `common/main/ml.xml` and regenerate `ml.txt`.
+
+## 6. Word-break segmentation of a transliterated Myanmar name (my) — excluded locale
+
+### Status
+
+Open. `my` is the one locale excluded from the conformance suite, for a single failing test.
+
+### Summary
+
+Initials are taken from the words of a name field, found by word-break segmentation for the formatting locale. For `my.txt` line 756 (`givenFirst; short; referring; informal`), CLDR expects the transliterated surname `ဝူစ်တာ ဘရူ` to give five initials (`ဝူ. စ်. တ. ဘ. ရူ.`). The dictionary word break in `unicode_string` finds the first three words but keeps `ဘရူ` whole, so the result has `ဘ.` where CLDR expects `ဘ. ရူ.`.
+
+### Suggested fix
+
+Improve the dictionary coverage of `unicode_string` for transliterated loanwords, or add a heuristic for character sequences the dictionary does not know. The issue belongs to the word-break implementation, not to the person name algorithm.

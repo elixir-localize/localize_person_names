@@ -38,8 +38,8 @@ defmodule Localize.PersonName.ApiTest do
       assert %Localize.LanguageTag{} = PersonName.locale(name)
     end
 
-    test "cast_to_person_name/1 round-trips the native struct", %{name: name} do
-      assert PersonName.cast_to_person_name(name) == name
+    test "from_struct/1 round-trips the native struct", %{name: name} do
+      assert PersonName.from_struct(name) == {:ok, name}
     end
   end
 
@@ -63,7 +63,7 @@ defmodule Localize.PersonName.ApiTest do
   describe "new/1" do
     test "accepts a native struct and revalidates it", %{name: name} do
       assert {:ok, ^name} = PersonName.new(name)
-      assert {:error, _reason} = PersonName.new(%PersonName{given_name: nil})
+      assert {:error, _reason} = PersonName.new(struct!(PersonName, given_name: nil))
     end
 
     test "rejects an unknown attribute and a bad preferred order" do

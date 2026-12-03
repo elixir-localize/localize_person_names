@@ -215,10 +215,9 @@ defmodule Localize.PersonName.Formatter do
   end
 
   def remove_empty_fields([nil | rest]) do
-    case remove_up_to_nil(rest) do
-      [] -> remove_empty_fields(rest)
-      rest -> remove_empty_fields(rest)
-    end
+    rest
+    |> remove_up_to_nil()
+    |> remove_empty_fields_after_nil(rest)
   end
 
   def remove_empty_fields([literal | rest]) when is_binary(literal) do
@@ -251,6 +250,20 @@ defmodule Localize.PersonName.Formatter do
     remove_up_to_nil(rest)
   end
 
+  defp remove_up_to_nil([]) do
+    []
+  end
+
+  # When a field follows the empty one before any other empty field, the
+  # elements after the empty field are kept as they are.
+  defp remove_empty_fields_after_nil([], rest) do
+    remove_empty_fields(rest)
+  end
+
+  defp remove_empty_fields_after_nil(remaining, _rest) do
+    remove_empty_fields(remaining)
+  end
+
   @doc false
   def combine_binary(first, "") do
     first
@@ -264,7 +277,6 @@ defmodule Localize.PersonName.Formatter do
     first
   end
 
-  @doc false
   def combine_binary(first, second) do
     if String.ends_with?(first, second) do
       first
@@ -354,9 +366,7 @@ defmodule Localize.PersonName.Formatter do
   end
 
   defp move_given_to_surname(name) do
-    name
-    |> Map.put(:surname, name.given_name)
-    |> Map.put(:given_name, nil)
+    struct!(name, surname: name.given_name, given_name: nil)
   end
 
   # Note: This function intentionally checks for :given_name (the
@@ -543,10 +553,10 @@ defmodule Localize.PersonName.Formatter do
     retain_punctuation? =
       Enum.any?(transforms, &(&1 == :retain))
 
-    split_locale = locale_to_atom(locale)
-
+    # `Unicode.String` takes the validated tag and finds the segmentation
+    # rules for it, the most specific first.
     value
-    |> Unicode.String.split(break: :word, trim: true, locale: split_locale)
+    |> Unicode.String.split(break: :word, trim: true, locale: locale)
     |> Enum.reduce([], &initialize_word(&1, locale, formats.initial, &2, retain_punctuation?))
     |> Enum.reverse()
     |> join_initials(formats)
@@ -580,11 +590,10 @@ defmodule Localize.PersonName.Formatter do
     [element | list]
   end
 
-  defp monogram(word, %{resolved_locale_id: locale}) do
-    monogram(word, locale)
-  end
-
-  defp monogram(word, :el) do
+  # Greek monograms drop the accent, as Greek all-caps text does. It is a
+  # rule of the Greek language, so it is decided by the language subtag:
+  # `el-CY` is Greek too.
+  defp monogram(word, %Localize.LanguageTag{language: :el}) do
     word
     |> first_grapheme()
     |> Unicode.unaccent()
@@ -606,36 +615,19 @@ defmodule Localize.PersonName.Formatter do
     end
   end
 
-  defp locale_to_atom(%Localize.LanguageTag{resolved_locale_id: locale_id})
-       when not is_nil(locale_id) do
-    locale_id
-  end
-
-  defp locale_to_atom(%Localize.LanguageTag{language: language}) do
-    language
-  end
-
-  defp locale_to_atom(locale) when is_atom(locale) do
-    locale
-  end
-
-  defp locale_to_atom(_locale) do
-    :en
-  end
-
-  defp mode_from_locale(%{resolved_locale_id: locale}) do
-    mode_from_locale(locale)
-  end
-
-  defp mode_from_locale(:el) do
+  # Unicode's language-sensitive case mappings (SpecialCasing.txt) are
+  # keyed by language, so the casing mode is decided by the language
+  # subtag: `tr-CY` and `el-CY` case as Turkish and Greek do.
+  defp mode_from_locale(%Localize.LanguageTag{language: :el}) do
     :greek
   end
 
-  defp mode_from_locale(locale) when locale in @turkic_languages do
+  defp mode_from_locale(%Localize.LanguageTag{language: language})
+       when language in @turkic_languages do
     :turkic
   end
 
-  defp mode_from_locale(_) do
+  defp mode_from_locale(_locale) do
     :default
   end
 
@@ -855,13 +847,12 @@ defmodule Localize.PersonName.Formatter do
   def select_format(name, formats, options) do
     keys = [:person_name, options[:order], options[:format], options[:usage], options[:formality]]
 
-    case get_in(formats, keys) do
-      nil ->
-        {:error, "No format found for options #{inspect(options)}"}
+    format_list = get_in(formats, keys)
 
-      format_list ->
-        format = choose_format(name, format_list)
-        {:ok, format}
+    if is_nil(format_list) do
+      {:error, "No format found for options #{inspect(options)}"}
+    else
+      {:ok, choose_format(name, format_list)}
     end
   end
 

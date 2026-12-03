@@ -7,7 +7,7 @@ defimpl Localize.PersonName.Convertible, for: Localize.PersonName.Test.ProtocolS
   alias Localize.PersonName.Test.ProtocolStruct
 
   def to_person_name(%ProtocolStruct{first: first, last: last, locale: locale}) do
-    %Localize.PersonName{given_name: first, surname: last, locale: locale}
+    struct!(Localize.PersonName, given_name: first, surname: last, locale: locale)
   end
 end
 
@@ -17,37 +17,59 @@ defmodule Localize.PersonName.Test.BehaviourStruct do
   defstruct [:given, :family, :lang]
 
   @impl true
-  def title(_), do: nil
+  def title(_) do
+    nil
+  end
 
   @impl true
-  def given_name(%__MODULE__{given: g}), do: g
+  def given_name(%__MODULE__{given: given}) do
+    given
+  end
 
   @impl true
-  def informal_given_name(_), do: nil
+  def informal_given_name(_) do
+    nil
+  end
 
   @impl true
-  def other_given_names(_), do: nil
+  def other_given_names(_) do
+    nil
+  end
 
   @impl true
-  def surname_prefix(_), do: nil
+  def surname_prefix(_) do
+    nil
+  end
 
   @impl true
-  def surname(%__MODULE__{family: f}), do: f
+  def surname(%__MODULE__{family: family}) do
+    family
+  end
 
   @impl true
-  def other_surnames(_), do: nil
+  def other_surnames(_) do
+    nil
+  end
 
   @impl true
-  def generation(_), do: nil
+  def generation(_) do
+    nil
+  end
 
   @impl true
-  def credentials(_), do: nil
+  def credentials(_) do
+    nil
+  end
 
   @impl true
-  def locale(%__MODULE__{lang: l}), do: l
+  def locale(%__MODULE__{lang: lang}) do
+    lang
+  end
 
   @impl true
-  def preferred_order(_), do: nil
+  def preferred_order(_) do
+    nil
+  end
 end
 
 defmodule Localize.PersonName.Test.UnconvertibleStruct do
@@ -61,5 +83,17 @@ defmodule Localize.PersonName.Test.GarbageConversionStruct do
 end
 
 defimpl Localize.PersonName.Convertible, for: Localize.PersonName.Test.GarbageConversionStruct do
-  def to_person_name(_value), do: :not_a_person_name
+  def to_person_name(_value) do
+    :not_a_person_name
+  end
+end
+
+defmodule Localize.PersonName.Test.PartialBehaviourStruct do
+  @moduledoc false
+  defstruct [:given]
+
+  # Exports only one of the behaviour's callbacks.
+  def given_name(%__MODULE__{given: given}) do
+    given
+  end
 end

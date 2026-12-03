@@ -25,6 +25,9 @@ defmodule Localize.PersonName do
 
   * `to_iodata!/2` — formats a person name as iodata, raising on error.
 
+  * `from_struct/1` — builds a validated `Localize.PersonName` struct from
+    a struct whose module implements the `Localize.PersonName` behaviour.
+
   ## Integrating existing structs
 
   Any struct can participate in person name formatting in two ways:
@@ -40,7 +43,27 @@ defmodule Localize.PersonName do
 
   When the formatter receives a struct, it first looks for a
   `Convertible` protocol implementation; if none is found, it falls
-  back to the behaviour callbacks via `cast_to_person_name/1`.
+  back to the behaviour callbacks via `from_struct/1`.
+
+  ## Caching and processes
+
+  The library starts no processes and has no OTP application of its
+  own. The first time a locale's person name data is used, its parsed
+  patterns are stored in `:persistent_term` under the key
+  `{Localize.PersonName.FormatParser, matched_locale_id}`, written once
+  per locale and read on every later call. Locale data itself is loaded
+  by Localize, which must be started (it is, as a dependency) before a
+  name is formatted.
+
+  A host turns the cache off in its configuration:
+
+      config :localize_person_names, cache_formats: false
+
+  With the cache off, each call parses the locale's patterns again and
+  nothing is written to `:persistent_term`. Only `false` turns the cache
+  off; the default is `true`. The setting is read on every call, so set
+  it before names are formatted: patterns cached before it was set stay
+  cached, and can be removed with `:persistent_term.erase/1`.
 
   """
 
@@ -122,6 +145,9 @@ defmodule Localize.PersonName do
   @non_string_attributes [:locale, :preferred_order]
   @string_attributes Keyword.keys(@person_name) -- @non_string_attributes
   @all_attributes @string_attributes ++ @non_string_attributes
+
+  # Every behaviour callback is named for a field and takes the struct.
+  @callback_functions Keyword.keys(@person_name)
   @valid_name_order Formatter.valid_name_order()
 
   defstruct @person_name
@@ -270,8 +296,7 @@ defmodule Localize.PersonName do
     locale to match the name's script when they differ. For
     example, a Latin-script name formatted in a Japanese locale
     will use Latin-based formatting patterns. The default is
-    `false` for compatibility with the CLDR test data. See
-    `TODO.md` for details.
+    `false` for compatibility with the CLDR test data.
 
   ### Returns
 
@@ -299,7 +324,26 @@ defmodule Localize.PersonName do
   end
 
   @doc """
-  Same as `to_string/2` but raises on error.
+  Returns a formatted person name as a string, raising on error.
+
+  ### Arguments
+
+  * `person_name` is a `t:Localize.PersonName.t/0` struct, or any
+    struct with a `Localize.PersonName.Convertible` implementation
+    or whose module implements the `Localize.PersonName` behaviour.
+
+  * `options` is a keyword list of options.
+
+  ### Options
+
+  * The options are those of `to_string/2`.
+
+  ### Returns
+
+  * `formatted_name` or
+
+  * raises an exception: the reason itself when it is an exception,
+    otherwise a `Localize.PersonNameError`.
 
   ### Examples
 
@@ -324,7 +368,18 @@ defmodule Localize.PersonName do
   @doc """
   Returns a formatted person name as iodata.
 
-  Accepts the same arguments and options as `to_string/2`.
+  ### Arguments
+
+  * `person_name` is a `t:Localize.PersonName.t/0` struct, or any
+    struct with a `Localize.PersonName.Convertible` implementation
+    or whose module implements the `Localize.PersonName` behaviour.
+    Any other value returns an error.
+
+  * `options` is a keyword list of options.
+
+  ### Options
+
+  * The options are those of `to_string/2`.
 
   ### Returns
 
@@ -355,7 +410,32 @@ defmodule Localize.PersonName do
   end
 
   @doc """
-  Same as `to_iodata/2` but raises on error.
+  Returns a formatted person name as iodata, raising on error.
+
+  ### Arguments
+
+  * `person_name` is a `t:Localize.PersonName.t/0` struct, or any
+    struct with a `Localize.PersonName.Convertible` implementation
+    or whose module implements the `Localize.PersonName` behaviour.
+
+  * `options` is a keyword list of options.
+
+  ### Options
+
+  * The options are those of `to_string/2`.
+
+  ### Returns
+
+  * `iodata` or
+
+  * raises an exception: the reason itself when it is an exception,
+    otherwise a `Localize.PersonNameError`.
+
+  ### Examples
+
+      iex> {:ok, jose} = Localize.PersonName.new(title: "Mr.", given_name: "José", surname: "Valim", credentials: "Ph.D.", locale: "pt")
+      iex> Localize.PersonName.to_iodata!(jose)
+      ["José"]
 
   """
   @spec to_iodata!(person_name :: term(), options :: format_options()) ::
@@ -368,8 +448,64 @@ defmodule Localize.PersonName do
   end
 
   @doc """
+  Returns a `t:Localize.PersonName.t/0` struct built from a struct
+  whose module implements the `Localize.PersonName` behaviour.
+
+  Each behaviour callback is called once, and the result is validated
+  as `new/1` validates its attributes.
+
+  ### Arguments
+
+  * `struct` is a struct whose module implements every callback of the
+    `Localize.PersonName` behaviour. Any other value returns an error.
+
+  ### Returns
+
+  * `{:ok, person_name}` or
+
+  * `{:error, exception}` where `exception` is a
+    `Localize.PersonNameError`, or the exception the locale validation
+    returned, such as a `Localize.InvalidLocaleError`.
+
+  ### Examples
+
+      iex> {:ok, jose} = Localize.PersonName.new(given_name: "José", surname: "Valim")
+      iex> Localize.PersonName.from_struct(jose) == {:ok, jose}
+      true
+
+      iex> {:error, %Localize.PersonNameError{message: message}} =
+      ...>   Localize.PersonName.from_struct(%{given_name: "José"})
+      iex> message
+      "Expected a struct that implements the Localize.PersonName behaviour. Found %{given_name: \\"José\\"}"
+
+  """
+  @doc since: "1.3.0"
+  @spec from_struct(term()) :: {:ok, t()} | {:error, Exception.t()}
+  def from_struct(%module{} = struct) do
+    if implements_behaviour?(module) do
+      struct
+      |> build_from_callbacks()
+      |> validate_person_name()
+      |> exception_error()
+    else
+      message = "#{inspect(module)} does not implement the Localize.PersonName behaviour"
+      {:error, Localize.PersonNameError.exception(message)}
+    end
+  end
+
+  def from_struct(other) do
+    message =
+      "Expected a struct that implements the Localize.PersonName behaviour. Found #{inspect(other)}"
+
+    {:error, Localize.PersonNameError.exception(message)}
+  end
+
+  @doc """
   Casts any struct that implements the `Localize.PersonName`
   behaviour into a `t:Localize.PersonName.t/0` struct.
+
+  Deprecated: it raises for a struct whose module does not implement
+  the behaviour. Use `from_struct/1`, which returns an error tuple.
 
   ### Arguments
 
@@ -381,9 +517,14 @@ defmodule Localize.PersonName do
   * A `t:Localize.PersonName.t/0` struct.
 
   """
+  @deprecated "Use Localize.PersonName.from_struct/1 instead. cast_to_person_name/1 will be removed in 2.0"
   @spec cast_to_person_name(struct()) :: t()
-  def cast_to_person_name(%module{} = name) do
-    %__MODULE__{
+  def cast_to_person_name(%_module{} = name) do
+    build_from_callbacks(name)
+  end
+
+  defp build_from_callbacks(%module{} = name) do
+    struct!(__MODULE__,
       title: module.title(name),
       given_name: module.given_name(name),
       other_given_names: module.other_given_names(name),
@@ -395,7 +536,7 @@ defmodule Localize.PersonName do
       credentials: module.credentials(name),
       preferred_order: module.preferred_order(name),
       locale: module.locale(name)
-    }
+    )
   end
 
   @behaviour __MODULE__
@@ -484,10 +625,8 @@ defmodule Localize.PersonName do
         converted_name = apply(implementation, :to_person_name, [name])
         validate_converted_name(converted_name, module)
 
-      function_exported?(module, :given_name, 1) ->
-        name
-        |> cast_to_person_name()
-        |> validate_person_name()
+      implements_behaviour?(module) ->
+        from_struct(name)
 
       true ->
         {:error,
@@ -500,6 +639,22 @@ defmodule Localize.PersonName do
     {:error,
      "Expected a Localize.PersonName struct or a struct that can be converted to one. " <>
        "Found #{inspect(other)}"}
+  end
+
+  # A module implements the behaviour when it exports every callback, each
+  # of which takes the struct. Checking them all means a module with only
+  # some of them is refused rather than raising `UndefinedFunctionError`.
+  defp implements_behaviour?(module) do
+    Code.ensure_loaded?(module) and
+      Enum.all?(@callback_functions, &function_exported?(module, &1, 1))
+  end
+
+  defp exception_error({:error, reason}) when is_binary(reason) do
+    {:error, Localize.PersonNameError.exception(reason)}
+  end
+
+  defp exception_error(result) do
+    result
   end
 
   defp validate_converted_name(%__MODULE__{} = name, _module) do
@@ -529,7 +684,7 @@ defmodule Localize.PersonName do
 
   defp validate_name(attributes) when is_list(attributes) do
     validated =
-      Enum.reduce_while(attributes, %__MODULE__{}, fn
+      Enum.reduce_while(attributes, struct(__MODULE__), fn
         {attribute, value}, acc when attribute in @string_attributes and is_binary(value) ->
           {:cont, Map.put(acc, attribute, value)}
 

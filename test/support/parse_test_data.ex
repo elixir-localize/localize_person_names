@@ -4,7 +4,7 @@ defmodule Localize.PersonName.TestData do
   @test_data_dir "./test/support/person_name_test_data"
 
   defstruct line: nil,
-            name: %Localize.PersonName{},
+            name: struct(Localize.PersonName),
             expected_result: nil,
             locale: nil,
             params: []
@@ -72,7 +72,7 @@ defmodule Localize.PersonName.TestData do
 
   defp parse_line({_test, <<"name", _::binary>> = line}, _locale, [current | rest]) do
     [_key, field, value] = split_line(line)
-    name = Map.put(current.name, field_name(field), value)
+    name = struct!(current.name, [{field_name(field), value}])
     [%{current | name: name} | rest]
   end
 
@@ -109,7 +109,7 @@ defmodule Localize.PersonName.TestData do
   end
 
   defp reset(locale) do
-    %__MODULE__{locale: locale}
+    struct!(__MODULE__, locale: locale)
   end
 
   defp normalize_params(elems) do
@@ -125,18 +125,47 @@ defmodule Localize.PersonName.TestData do
     |> Enum.map(&String.trim/1)
   end
 
-  defp field_name("title"), do: :title
+  defp field_name("title") do
+    :title
+  end
 
-  defp field_name("given"), do: :given_name
-  defp field_name("given-informal"), do: :informal_given_name
-  defp field_name("given2"), do: :other_given_names
+  defp field_name("given") do
+    :given_name
+  end
 
-  defp field_name("surname"), do: :surname
-  defp field_name("surname-core"), do: :surname
-  defp field_name("surname-prefix"), do: :surname_prefix
-  defp field_name("surname2"), do: :other_surnames
+  defp field_name("given-informal") do
+    :informal_given_name
+  end
 
-  defp field_name("generation"), do: :generation
-  defp field_name("credentials"), do: :credentials
-  defp field_name("locale"), do: :locale
+  defp field_name("given2") do
+    :other_given_names
+  end
+
+  defp field_name("surname") do
+    :surname
+  end
+
+  defp field_name("surname-core") do
+    :surname
+  end
+
+  defp field_name("surname-prefix") do
+    :surname_prefix
+  end
+
+  defp field_name("surname2") do
+    :other_surnames
+  end
+
+  defp field_name("generation") do
+    :generation
+  end
+
+  defp field_name("credentials") do
+    :credentials
+  end
+
+  defp field_name("locale") do
+    :locale
+  end
 end

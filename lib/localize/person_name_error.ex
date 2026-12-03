@@ -32,6 +32,6 @@ defmodule Localize.PersonNameError do
   """
   @impl true
   def exception(message) do
-    %__MODULE__{message: message}
+    struct!(__MODULE__, message: message)
   end
 end

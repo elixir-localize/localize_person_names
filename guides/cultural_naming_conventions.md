@@ -144,7 +144,7 @@ Names are the most personal of personalizations. Getting someone's name wrong in
 
 ## How this library addresses the problem
 
-`Localize.PersonName` is a direct implementation of the [CLDR Person Names specification](https://www.unicode.org/reports/tr35/tr35-personNames.html), so the cultural patterns described above are built into its data model, its formatting algorithm, and the 120 locale-specific pattern sets it ships with. The sections below map each class of problem raised in this guide to the specific mechanism the library uses to handle it.
+`Localize.PersonName` is a direct implementation of the [CLDR Person Names specification](https://www.unicode.org/reports/tr35/tr35-personNames.html), so the cultural patterns described above are built into its data model, its formatting algorithm, and the CLDR person-name patterns of every locale that has them. The sections below map each class of problem raised in this guide to the specific mechanism the library uses to handle it.
 
 ### Unicode preservation — no silent mangling
 
@@ -160,15 +160,15 @@ The `surname_prefix` field holds `van`, `van der`, `de`, `von`, `di`, and other 
 
 ### Double surnames (Spanish, Portuguese)
 
-The `surname` and `other_surnames` fields carry the paternal and maternal surnames separately. Spanish `Gabriel García Márquez` formats fully in formal contexts (`Gabriel García Márquez`) and with only the paternal surname in short contexts (`García`). The library's format selection algorithm picks the pattern that uses the fields that are actually populated — a customer record with only a single surname gets the single-surname pattern automatically, not a misleading double-surname display.
+The `surname` and `other_surnames` fields carry the paternal and maternal surnames separately. Spanish `Gabriel García Márquez` keeps both surnames where the Spanish patterns use both, as in long informal references (`Gabriel García Márquez`), and takes only the paternal surname in short contexts (`García`). The library's format selection algorithm picks the pattern that uses the fields that are actually populated — a customer record with only a single surname gets the single-surname pattern automatically, not a misleading double-surname display.
 
 ### Patronymics
 
-East Slavic `Pyotr Ilyich Tchaikovsky` and `Igor Ivanovich Sikorsky` use `other_given_names` for the patronymic (`Ilyich`, `Ivanovich`). Addressing patterns in these cultures include the patronymic (the equivalent of "Mr. Tchaikovsky" is usually "Pyotr Ilyich"), and the library's addressing patterns for those locales reflect that. Icelandic `Björk Guðmundsdóttir` is modelled as `given: "Björk", surname: "Guðmundsdóttir"`, and Icelandic's own `nameOrderLocales` data drives the resulting display — the library does not impose a surname-last assumption on a culture that doesn't share it.
+East Slavic `Pyotr Ilyich Tchaikovsky` and `Igor Ivanovich Sikorsky` use `other_given_names` for the patronymic (`Ilyich`, `Ivanovich`). Russian's long referring patterns include it (`Pyotr Ilyich Tchaikovsky`); its addressing patterns, as CLDR 49 gives them, use the title and surname or the informal given name alone. Icelandic `Björk Guðmundsdóttir` is modelled as `given: "Björk", surname: "Guðmundsdóttir"`, and Icelandic's own `nameOrderLocales` data drives the resulting display — the library does not impose a surname-last assumption on a culture that doesn't share it.
 
 ### Monograms that avoid accidental compounds
 
-The Japanese monogram problem described above — where `不破 貞仁` produces the offensive compound `不貞` if both initials are combined — is handled by the Japanese locale's CLDR monogram patterns, which the library uses directly. A Japanese formal monogram uses only the family-name initial (`{surname-monogram}`), not a compound; a Japanese informal monogram uses only the given-name initial. `Localize.PersonName.to_string(name, usage: :monogram, locale: :ja)` produces `宮` for `宮崎駿`, not `宮駿` or `宮崎駿` or `宮宮`. The compound problem cannot occur because the library never constructs compound monograms in Japanese contexts.
+The Japanese monogram problem described above — where `不破 貞仁` produces the offensive compound `不貞` if both initials are combined — is handled by the Japanese locale's CLDR monogram patterns, which the library uses directly. Every Japanese monogram pattern in CLDR 49 is a single initial (`{given-monogram-allCaps}`), never a compound. `Localize.PersonName.to_string(name, usage: :monogram, locale: :ja)` produces `駿` for `宮崎駿` and `貞` for `不破 貞仁`, not `宮駿` or `不貞`. The compound problem cannot occur because the library never constructs compound monograms in Japanese contexts.
 
 ### Script-aware initial generation
 

@@ -42,7 +42,11 @@ defmodule Mix.Tasks.LocalizePersonNames.CopyTestData do
     File.rm_rf!(destination)
     File.mkdir_p!(destination)
 
-    files = source |> File.ls!() |> Enum.filter(&File.regular?(Path.join(source, &1)))
+    files =
+      source
+      |> File.ls!()
+      |> Enum.filter(&File.regular?(Path.join(source, &1)))
+
     Enum.each(files, &File.cp!(Path.join(source, &1), Path.join(destination, &1)))
 
     Mix.shell().info(
