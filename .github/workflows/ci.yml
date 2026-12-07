@@ -89,6 +89,11 @@ jobs:
       - name: Compile (warnings as errors)
         run: mix compile --warnings-as-errors
 
+      # unicode_string ships no segmentation dictionaries; the Chinese,
+      # Cantonese and Khmer name tests need them.
+      - name: Download the unicode_string dictionaries
+        run: mix unicode.string.download.dictionaries
+
       - name: Run tests
         if: ${{ !matrix.lint }}
         run: mix test
