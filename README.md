@@ -32,6 +32,14 @@ def deps do
 end
 ```
 
+Initials are taken from the words of a name, which `unicode_string` finds by word-break segmentation. For names written in Chinese, Japanese, Thai, Lao, Khmer or Burmese that needs its dictionaries, which are not part of its Hex package. Download them after `mix deps.get`:
+
+```bash
+mix unicode.string.download.dictionaries
+```
+
+Without them, a name in one of those scripts can give an initial for each piece of a word: the Khmer given name សុខា gives `សុ. ខា.` rather than `សុ.`. Names in other scripts are unaffected. The [unicode_string Dictionaries guide](https://hexdocs.pm/unicode_string/dictionaries.html) covers releases, CI and Docker.
+
 ## Quick start
 
 Create a person name, then format it with the defaults (a length, formality and addressing usage that come from the formatting locale), with explicit options, or in another locale. Japanese joins foreign name parts with `・` and places the title after the name; names are never transliterated.
