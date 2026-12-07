@@ -20,6 +20,8 @@ All notable changes to this project will be documented in this file. This projec
 
 ### Fixed
 
+* The package no longer lists `ex_doc` as an optional dependency, so it no longer constrains an application's own `ex_doc` version.
+
 * A name with no preferred order takes its locale's CLDR name order again, so `ja`, `ko`, `vi`, `zh` and `hu` names are surname-first. The walk matched locale strings built from `Localize.Locale.parent/1`, whose subtags Localize 1.12 maximizes.
 
 * A name in Han, kana or Hangul derives its language's locale (`zh-Hans`, `ja`, `ko`) by TR35's script match, where `Jpan`, `Kore`, `Hans` and `Hant` contain `Hani`. Localize 1.12 resolves `zh-Hani-CN` and `ja-Hani-JP` to the root.
